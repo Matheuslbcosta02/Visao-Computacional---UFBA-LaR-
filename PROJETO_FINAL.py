@@ -1,4 +1,3 @@
-#1º etapa - Leitura e padronizar video
 import csv
 import math
 import os
@@ -7,11 +6,8 @@ import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 
-# ============================================================================
-# 1. CONFIGURAÇÕES E PARÂMETROS GERAIS DO PROJETO
-# ============================================================================
 
-# Resolução de referência na qual H_L foi calibrada (Eq. 3 do roteiro)
+# Resolução de referência na qual H_L foi calibrada
 REF_LARGURA = 3840.0
 REF_ALTURA = 2160.0
 
@@ -19,7 +15,7 @@ REF_ALTURA = 2160.0
 # Reduzir para 0.5 acelera o processamento mantendo a precisão subpixel
 ESCALA_PROCESSAMENTO = 0.5
 
-# Matriz de Homografia H_L (Eq. 3 do roteiro - unidades em pixels e mm)
+# Matriz de Homografia H_L
 H_MATRIZ = np.array(
     [
         [0.0, -0.9102, 1952.5904],
@@ -35,7 +31,7 @@ H_INV = np.linalg.inv(H_MATRIZ)
 # Limiares para segmentação do marcador vermelho: E_red = r - max(g, b)
 EVIDENCIA_VERMELHO_MIN = 0.12
 
-# Limites de área na resolução de referência 4K (serão reescalados automaticamente)
+# Limites de área na resolução de referência 4K
 AREA_MIN_REF_4K = 1200
 AREA_MAX_REF_4K = 25000
 
@@ -48,10 +44,6 @@ RAIO_EXCLUSAO_CRUZ_REL = 0.055
 # Comprimento do vetor de direção desenhado na imagem (em pixels na resolução de referência)
 L_VETOR_DIRECAO_REF = 120.0
 
-
-# ============================================================================
-# 2. FUNÇÕES AUXILIARES DE ÂNGULO E PIPELINE
-# ============================================================================
 
 def normalizar_angulo(angulo_rad):
     """Normaliza um ângulo para o intervalo [-pi, pi]."""
@@ -94,7 +86,7 @@ def filtrar_e_selecionar_blob(
     """
     h_img, w_img = mascara_binaria.shape
 
-    # Abertura para eliminar pequenos ruídos espúrios
+    # Abertura para eliminar pequenos ruídos
     kernel_abertura = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
     mascara_limpa = cv2.morphologyEx(
         mascara_binaria, cv2.MORPH_OPEN, kernel_abertura
@@ -144,7 +136,7 @@ def filtrar_e_selecionar_blob(
         if solidez < SOLIDEZ_MIN_MARCADOR:
             continue
 
-        # Distância até a detecção válida anterior (se houver)
+        # Distância até a detecção válida anterior
         dist_prev = (
             math.hypot(cx - pos_anterior[0], cy - pos_anterior[1])
             if pos_anterior is not None
@@ -157,7 +149,7 @@ def filtrar_e_selecionar_blob(
 
     if candidatos:
         if pos_anterior is not None and dist_max_salto is not None:
-            # Filtra candidatos próximos à posição anterior para evitar saltos espúrios
+            # Filtra candidatos próximos à posição anterior para evitar saltos indevidos
             proximos = [c for c in candidatos if c[3] <= dist_max_salto]
             if proximos:
                 # Escolhe o mais próximo da posição anterior
@@ -243,11 +235,6 @@ def calcular_pose_mundo(uc_4k, vc_4k, theta_I, H_inv, l_pixels=L_VETOR_DIRECAO_R
     psi = math.atan2(Yw2 - Yw, Xw2 - Xw)
 
     return Xw, Yw, psi
-
-
-# ============================================================================
-# 3. PROCESSAMENTO PRINCIPAL DO VÍDEO E GERAÇÃO DE RESULTADOS
-# ============================================================================
 
 def processar_video_robo(
     caminho_video_entrada,
@@ -485,10 +472,7 @@ def processar_video_robo(
     cap.release()
     out_video.release()
 
-    # ========================================================================
-    # 4. PÓS-PROCESSAMENTO ANGULAR E MÉTRICAS QUANTITATIVAS
-    # ========================================================================
-
+  
     # Recalcula psi para garantir consistência caso os primeiros quadros tenham sido ajustados
     for k in range(len(validade_hist)):
         if validade_hist[k] == 1:
@@ -509,7 +493,7 @@ def processar_video_robo(
     print(f'  - Falhas de detecção: {qtd_falhas}')
     print(f'  - Tempo médio por quadro: {tempo_medio_ms:.2f} ms')
 
-    # Exporta CSV para entrega (Item 5 da Entrega)
+    # Exporta CSV
     caminho_csv = os.path.join(pasta_resultados, f'{nome_experimento}_dados.csv')
     with open(caminho_csv, mode='w', newline='', encoding='utf-8') as f:
         writer = csv.writer(f)
@@ -530,11 +514,7 @@ def processar_video_robo(
                 ]
             )
 
-    # ========================================================================
-    # 5. GERAÇÃO DOS GRÁFICOS OBRIGATÓRIOS DO RELATÓRIO
-    # ========================================================================
-
-    # Gráfico 1: Evolução temporal de q_I, q_W e Validade (Itens 4, 5 e 7)
+    # Gráfico 1: Evolução temporal de q_I, q_W e Validade
     fig1, axs = plt.subplots(4, 2, figsize=(14, 12), sharex=True)
 
     axs[0, 0].plot(tempo_hist, uc_hist, 'b-')
@@ -582,7 +562,7 @@ def processar_video_robo(
     )
     plt.close(fig1)
 
-    # Gráfico 2: Trajetória 2D no Plano do Mundo com Início, Fim e Setas (Item 6)
+    # Gráfico 2: Trajetória 2D no Plano do Mundo
     Xw_arr = np.array(Xw_hist)
     Yw_arr = np.array(Yw_hist)
     psi_arr = np.array(psi_hist)
@@ -644,12 +624,8 @@ def processar_video_robo(
     }
 
 
-# ============================================================================
-# EXECUÇÃO DO SCRIPT NOS DOIS VÍDEOS
-# ============================================================================
-
 if __name__ == '__main__':
-    # Ajuste os nomes dos arquivos de entrada conforme salvos na sua pasta
+
     res1 = processar_video_robo(
         caminho_video_entrada='video1.MP4',
         caminho_video_saida='resultados/resultado_robo_1.mp4',
@@ -664,7 +640,7 @@ if __name__ == '__main__':
         nome_experimento='video_2',
     )
 
-    # Gráfico comparativo das trajetórias dos dois vídeos (Item 9 do Relatório)
+    # Gráfico comparativo das trajetórias dos dois vídeos
     if res1 is not None and res2 is not None:
         fig_comp = plt.figure(figsize=(8, 8))
         plt.plot(res1['Xw'], res1['Yw'], 'b-', linewidth=2, label='Vídeo 1')
